@@ -6,8 +6,10 @@ from torch import nn
 
 from lab.transforms.normalize import NormalizeImage
 
+from ..base import BaseModel
 
-class AlphaHead(nn.Module):
+
+class AlphaHead(BaseModel):
     """
     U-Net that predicts the watermark opacity alpha and color W from a watermarked image.
 
