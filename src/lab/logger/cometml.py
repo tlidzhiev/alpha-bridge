@@ -24,6 +24,7 @@ class CometMLWriter(BaseWriter):
         log_graph: bool = False,
         auto_metric_logging: bool = False,
         auto_param_logging: bool = False,
+        log_checkpoints: bool = False,
         **kwargs,
     ) -> None:
         """
@@ -45,8 +46,12 @@ class CometMLWriter(BaseWriter):
             Log to the remote server or locally.
         log_code, log_graph, auto_metric_logging, auto_param_logging : bool, optional
             Corresponding CometML options.
+        log_checkpoints : bool, optional
+            Upload every saved checkpoint to CometML. Off by default: a checkpoint holds the
+            full model, EMA and optimizer state, so uploading each one costs gigabytes per run.
         """
         super().__init__(project_config, project_name, run_id, run_name, **kwargs)
+        self.log_checkpoints = log_checkpoints
 
         # An offline experiment needs no API key
         if mode == 'online':
@@ -82,6 +87,8 @@ class CometMLWriter(BaseWriter):
     def add_checkpoint(self, checkpoint_path: str, save_dir: str) -> None:
         # For comet, save dir is not required
         # It is kept for consistency with base class
+        if not self.log_checkpoints:
+            return
         self.exp.log_model(name='checkpoints', file_or_folder=checkpoint_path, overwrite=True)
 
     def add_scalar(self, name: str, value: float) -> None:
