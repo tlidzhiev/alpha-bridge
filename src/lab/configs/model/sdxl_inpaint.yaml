@@ -1,0 +1,15 @@
+# Zero-shot SDXL-Inpainting baseline with the GT mask.
+# The weights (~7 GB) are downloaded from the Hugging Face Hub on the first run.
+_target_: lab.model.sdxl_inpaint.SDXLInpaint
+model_id: diffusers/stable-diffusion-xl-1.0-inpainting-0.1
+revision: null # pin a commit to fix the weights version
+variant: fp16
+dtype: float16
+resolution: 1024 # SDXL native resolution: 512x512 images are upscaled and the result downscaled
+num_inference_steps: 20 # model card defaults
+strength: 0.99
+guidance_scale: 8.0
+prompt: ""
+negative_prompt: "text, watermark, logo, letters, words, numbers, caption, signature"
+mask_dilate: 0 # same as LaMa
+seed: 42

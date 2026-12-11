@@ -1,0 +1,9 @@
+# Zero-shot I2SB baseline: the official ImageNet 256x256 inpainting checkpoint with the GT mask.
+# Set up first: uv run scripts/download_i2sb.py [--name inpaint-freeform2030]
+_target_: lab.model.i2sb.I2SB
+checkpoint_dir: checkpoints/i2sb/inpaint-freeform2030
+nfe: 100 # network evaluations; the paper uses up to 999 (interval - 1), much slower
+clip_denoise: true
+use_fp16: false # true: float16 UNet as `sample.py --use-fp16` (CUDA only)
+mask_dilate: 0 # same as LaMa
+seed: 42
