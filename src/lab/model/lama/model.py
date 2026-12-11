@@ -18,9 +18,8 @@ class LaMa(BaseModel):
         corrupted : (B, 3, H, W) in [0, 1] (H, W divisible by 8)
         mask      : (B, 1, H, W) binary {0, 1}, where 1 marks pixels to inpaint
 
-    Output (both in [0, 1], LaMa's native range):
-        inpainted : (B, 3, H, W) — `mask * predicted + (1 - mask) * corrupted`
-        predicted : (B, 3, H, W) — raw generator output before compositing
+    Output:
+        restored : (B, 3, H, W) in [0, 1] — `mask * generator_output + (1 - mask) * corrupted`
     """
 
     def __init__(
@@ -62,9 +61,11 @@ class LaMa(BaseModel):
         self,
         image: torch.Tensor,
         mask: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Tensor:
         """
         Run Big-LaMa.
+
+        The generated pixels are used only inside the mask, the rest is kept from `image`.
 
         Parameters
         ----------
@@ -75,16 +76,15 @@ class LaMa(BaseModel):
 
         Returns
         -------
-        tuple[torch.Tensor, torch.Tensor]
-            `(predicted, inpainted)` tensors of shape (B, 3, H, W) in [0, 1].
+        torch.Tensor
+            Inpainted image of shape (B, 3, H, W) in [0, 1].
         """
         mask_proc = self._prepare_mask(mask).to(device=image.device, dtype=image.dtype)
         masked_image = image * (1.0 - mask_proc)
         model_input = torch.cat((masked_image, mask_proc), dim=1)
 
         predicted = self.generator(model_input)
-        inpainted = mask_proc * predicted + (1.0 - mask_proc) * image
-        return predicted, inpainted
+        return mask_proc * predicted + (1.0 - mask_proc) * image
 
     def forward(
         self,
@@ -92,5 +92,4 @@ class LaMa(BaseModel):
         mask: torch.Tensor,
         **kwargs,
     ) -> dict[str, torch.Tensor]:
-        predicted, inpainted = self.inpaint(corrupted, mask)
-        return {'inpainted': inpainted, 'predicted': predicted}
+        return {'restored': self.inpaint(corrupted, mask)}
