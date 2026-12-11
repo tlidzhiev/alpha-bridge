@@ -20,3 +20,4 @@ inferencer:
   from_pretrained: null  # path to the model checkpoint (*.pth file)
   use_ema: false  # load EMA (shadow) weights from checkpoint instead of raw weights
   save_path: "default"  # predictions saved to data/saved/{save_path}/{partition}/
+  save_workers: 8  # threads encoding PNGs in the background, overlapped with the model

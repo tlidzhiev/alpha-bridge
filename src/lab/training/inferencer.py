@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,12 @@ class Inferencer(BaseRunner):
         self.eval_dataloaders = {k: v for k, v in dataloaders.items() if k != 'train'}
         self._sample_offset = 0  # index of the next saved sample in the current partition
 
+        # PNG encoding runs in background threads, overlapped with the next batches
+        self._save_workers = self.cfg_inferencer.get('save_workers', 8)
+        self._save_pool: ThreadPoolExecutor | None = None
+        self._pending_saves: list[Future] = []  # saves of the previous batch
+        self._current_saves: list[Future] = []  # saves of the current batch
+
         # Path definition
         self.save_path = get_root() / save_path
 
@@ -123,8 +130,15 @@ class Inferencer(BaseRunner):
         # Create save dir
         (self.save_path / part).mkdir(exist_ok=True, parents=True)
 
-        for batch in tqdm(dataloader, desc=part):
-            self.process_batch(batch=batch, part=part)
+        with ThreadPoolExecutor(max_workers=self._save_workers) as pool:
+            self._save_pool = pool
+            try:
+                for batch in tqdm(dataloader, desc=part):
+                    self.process_batch(batch=batch, part=part)
+            finally:
+                self._wait_saves(self._pending_saves + self._current_saves)
+                self._pending_saves, self._current_saves = [], []
+                self._save_pool = None
 
         for met in self.metrics['inference']:
             self.eval_metric_tracker.update(met.name, met.compute())
@@ -146,15 +160,30 @@ class Inferencer(BaseRunner):
         for met in self.metrics['inference']:
             met.update(**batch)
 
-        # Save restored images as PNG
-        batch_size = batch['restored'].shape[0]
+        # Save restored images as PNG in background threads: one device-to-host copy per batch
+        assert self._save_pool is not None, 'process_batch must be called from _inference_part'
+        restored = batch['restored'].detach().float().cpu()
+        batch_size = restored.shape[0]
         current_id = self._sample_offset
         self._sample_offset += batch_size
 
-        for i in range(batch_size):
-            save_image(
-                tensor=batch['restored'][i].float(),
+        # Wait for the batch before the previous one: at most two batches are held in memory
+        self._wait_saves(self._pending_saves)
+        self._pending_saves = self._current_saves
+        self._current_saves = [
+            self._save_pool.submit(
+                save_image,
+                tensor=restored[i],
                 fp=self.save_path / part / f'{current_id + i}.png',
             )
+            for i in range(batch_size)
+        ]
 
         return batch
+
+    @staticmethod
+    def _wait_saves(futures: list[Future]) -> None:
+        """Wait for the saves to finish and re-raise the first error."""
+        wait(futures)
+        for future in futures:
+            future.result()
