@@ -21,3 +21,4 @@ inferencer:
   use_ema: false  # load EMA (shadow) weights from checkpoint instead of raw weights
   save_path: "default"  # predictions saved to data/saved/{save_path}/{partition}/
   save_workers: 8  # threads encoding PNGs in the background, overlapped with the model
+  group_by: scenario  # dataset column to break metrics down by (null = off); must be in dataset columns

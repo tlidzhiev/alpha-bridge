@@ -15,6 +15,7 @@ class WatermarkDataset(Dataset):
     Every item is a dict of uint8 tensors (only the requested columns):
         clean, corrupted, watermark : (3, H, W) in [0, 255]
         alpha                       : (1, H, W) in [0, 255]
+        scenario                    : str, one of 'clean', 'semi', 'opaque', 'combined'
 
     GT follows J = (1 - alpha) * X + alpha * W; watermark is 0 where alpha is 0.
     """
@@ -37,7 +38,8 @@ class WatermarkDataset(Dataset):
         repo_id : str, optional
             Hugging Face dataset repo. The token is taken from HF_TOKEN or `huggingface-cli login`.
         columns : list[str] | tuple[str,...], optional
-            Hub columns to load, a subset of 'clean', 'corrupted', 'alpha', 'watermark'.
+            Hub columns to load, a subset of 'clean', 'corrupted', 'alpha', 'watermark',
+            'scenario'.
             Columns that are not requested are not decoded.
         limit : int or None, optional
             If not None, keep only the first 'limit' elements.
