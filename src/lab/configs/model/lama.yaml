@@ -1,6 +1,4 @@
 _target_: lab.model.lama.LaMa
 checkpoint_path: checkpoints/big-lama/model.safetensors
-mask_threshold: 0.02
-binarize_mask: true
 mask_dilate: 0
 freeze: true
