@@ -15,27 +15,21 @@ class LaMa(BaseModel):
     Big-LaMa inpainting model adapted to the alpha-bridge tensor conventions.
 
     Forward contract:
-        corrupted : (B, 3, H, W) in [-1, 1] (H, W divisible by 8)
-        mask      : (B, 1, H, W) or (B, H, W) in [0, 1], where 1 marks pixels to inpaint
+        corrupted : (B, 3, H, W) in [0, 1] (H, W divisible by 8)
+        mask      : (B, 1, H, W) binary {0, 1}, where 1 marks pixels to inpaint
 
-    Output:
-        inpainted : (B, 3, H, W) in [-1, 1] — `mask * predicted + (1 - mask) * corrupted`
-        predicted : (B, 3, H, W) in [-1, 1] — raw generator output before compositing
-
-    For standalone inference in LaMa's native [0, 1] range, use `inpaint(image, mask)`.
+    Output (both in [0, 1], LaMa's native range):
+        inpainted : (B, 3, H, W) — `mask * predicted + (1 - mask) * corrupted`
+        predicted : (B, 3, H, W) — raw generator output before compositing
     """
 
     def __init__(
         self,
         checkpoint_path: str | Path | None = None,
-        mask_threshold: float = 0.02,
-        binarize_mask: bool = True,
         mask_dilate: int = 0,
         freeze: bool = False,
     ) -> None:
         super().__init__()
-        self.mask_threshold = mask_threshold
-        self.binarize_mask = binarize_mask
         self.mask_dilate = mask_dilate
         self.generator = FFCResNetGenerator()
 
@@ -59,10 +53,6 @@ class LaMa(BaseModel):
         if mask.ndim == 3:
             mask = mask.unsqueeze(1)
         mask = mask.float()
-        if self.binarize_mask:
-            mask = (mask > self.mask_threshold).float()
-        else:
-            mask = mask.clamp(0.0, 1.0)
         if self.mask_dilate > 0:
             r = self.mask_dilate
             mask = F.max_pool2d(mask, kernel_size=2 * r + 1, stride=1, padding=r)
@@ -74,15 +64,14 @@ class LaMa(BaseModel):
         mask: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
-        Run Big-LaMa in its native [0, 1] range.
+        Run Big-LaMa.
 
         Parameters
         ----------
         image : torch.Tensor
             RGB image tensor of shape (B, 3, H, W) in [0, 1] (H, W divisible by 8).
         mask : torch.Tensor
-            Mask tensor of shape (B, 1, H, W) or (B, H, W) in [0, 1], where 1 marks pixels
-            to inpaint.
+            Binary mask of shape (B, 1, H, W) or (B, H, W), where 1 marks pixels to inpaint.
 
         Returns
         -------
@@ -103,9 +92,5 @@ class LaMa(BaseModel):
         mask: torch.Tensor,
         **kwargs,
     ) -> dict[str, torch.Tensor]:
-        image_01 = ((corrupted + 1.0) * 0.5).clamp(0.0, 1.0)
-        predicted_01, inpainted_01 = self.inpaint(image_01, mask)
-        return {
-            'inpainted': inpainted_01 * 2.0 - 1.0,
-            'predicted': predicted_01 * 2.0 - 1.0,
-        }
+        predicted, inpainted = self.inpaint(corrupted, mask)
+        return {'inpainted': inpainted, 'predicted': predicted}
