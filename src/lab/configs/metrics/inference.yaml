@@ -21,6 +21,7 @@ inference:
   - _target_: lab.metrics.quality.ImageLPIPS
     name: lpips
     net_type: alex
+    device: ${metrics.device}
   - _target_: lab.metrics.quality.ImageMAE
     name: mae
     region: all

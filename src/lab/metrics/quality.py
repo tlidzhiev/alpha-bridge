@@ -123,21 +123,26 @@ class ImageLPIPS(PerImageMetric):
     def __init__(
         self,
         net_type: Literal['alex', 'vgg', 'squeeze'] = 'alex',
+        device: str = 'auto',
         name: str | None = None,
     ) -> None:
         if net_type not in ('alex', 'vgg', 'squeeze'):
             raise ValueError(f'Unsupported LPIPS net_type: {net_type!r}')
+        if device == 'auto':
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.net_type: Literal['alex', 'vgg', 'squeeze'] = net_type
-        self._lpips: LearnedPerceptualImagePatchSimilarity | None = None
+        self.device = torch.device(device)
+        self._lpips = (
+            LearnedPerceptualImagePatchSimilarity(
+                net_type=net_type, reduction='none', normalize=True
+            )
+            .to(self.device)
+            .eval()
+        )
         super().__init__(name=name)
 
     def per_image(self, restored: torch.Tensor, clean: torch.Tensor, **kwargs) -> torch.Tensor:
-        pred, target = _clamp_pair(restored, clean)
-        if self._lpips is None:
-            self._lpips = LearnedPerceptualImagePatchSimilarity(
-                net_type=self.net_type, reduction='none', normalize=True
-            ).eval()
-        lpips = self._lpips.to(pred.device)
-        lpips.reset()
-        lpips.update(pred, target)
-        return lpips.compute().reshape(-1)
+        pred, target = _clamp_pair(restored.to(self.device), clean.to(self.device))
+        self._lpips.reset()
+        self._lpips.update(pred, target)
+        return self._lpips.compute().reshape(-1)
