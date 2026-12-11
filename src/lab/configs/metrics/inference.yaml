@@ -1,0 +1,51 @@
+# Per-image qualitative restoration metrics (computed on [0, 1] RGB scale).
+# Needs `clean` (and `alpha` for watermark/background regions) in dataset columns and device_tensors.
+device: "auto"
+train:
+  - _target_: lab.metrics.quality.ImagePSNR
+    name: psnr
+    region: all
+  - _target_: lab.metrics.quality.ImagePSNR
+    name: psnr_wm
+    region: watermark
+  - _target_: lab.metrics.quality.ImageMAE
+    name: mae_bg
+    region: background
+
+inference:
+  - _target_: lab.metrics.quality.ImagePSNR
+    name: psnr
+    region: all
+  - _target_: lab.metrics.quality.ImageSSIM
+    name: ssim
+  - _target_: lab.metrics.quality.ImageLPIPS
+    name: lpips
+    net_type: alex
+  - _target_: lab.metrics.quality.ImageMAE
+    name: mae
+    region: all
+  - _target_: lab.metrics.quality.ImageRMSE
+    name: rmse
+    region: all
+  - _target_: lab.metrics.quality.ImagePSNR
+    name: psnr_wm
+    region: watermark
+    eps: 0.02
+  - _target_: lab.metrics.quality.ImageRMSE
+    name: rmse_wm
+    region: watermark
+    eps: 0.02
+  - _target_: lab.metrics.quality.ImageMAE
+    name: mae_wm
+    region: watermark
+    eps: 0.02
+  - _target_: lab.metrics.quality.ImagePSNR
+    name: psnr_bg
+    region: background
+    eps: 0.02
+    band: 2
+  - _target_: lab.metrics.quality.ImageMAE
+    name: mae_bg
+    region: background
+    eps: 0.02
+    band: 2

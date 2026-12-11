@@ -6,9 +6,9 @@ defaults:
   - _self_
   - dataset: otr
   - dataloader: default
-  - transforms: watermark
   - model: alpha
-  - criterion: alpha
+  - transforms: ${model}
+  - criterion: ${model}
   - metrics: default
   - optimizer: default
   - lr_scheduler: cosine

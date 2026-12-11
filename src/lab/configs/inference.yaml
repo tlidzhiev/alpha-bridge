@@ -6,17 +6,17 @@ defaults:
   - _self_
   - dataset: otr_val
   - dataloader: default
-  - transforms: watermark
-  - model: alpha
-  - metrics: default
+  - model: lama
+  - transforms: ${model} # transforms/{model}.yaml
+  - metrics: inference
 
 inferencer:
   device_tensors: ["corrupted", "clean", "alpha", "watermark"]
   device: "auto"  # device name or "auto"
-  use_bfloat16: true
+  use_bfloat16: false
   use_tf32: true  # TF32 for fp32 matmul/conv on Ampere+ (faster, ~1e-3 rel. error); false = full fp32
   compile: null  # null (eager) or torch.compile kwargs, e.g. {mode: default, fullgraph: false}
   seed: 42
   from_pretrained: null  # path to the model checkpoint (*.pth file)
-  use_ema: true  # load EMA (shadow) weights from checkpoint instead of raw weights
+  use_ema: false  # load EMA (shadow) weights from checkpoint instead of raw weights
   save_path: "default"  # predictions saved to data/saved/{save_path}/{partition}/

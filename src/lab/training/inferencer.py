@@ -6,6 +6,7 @@ import torch
 from omegaconf import DictConfig
 from torch import nn
 from torch.utils.data import DataLoader
+from torchvision.utils import save_image
 from tqdm.auto import tqdm
 
 from lab.metrics.base import BaseMetric
@@ -138,23 +139,22 @@ class Inferencer(BaseRunner):
         batch = self.prepare_batch(batch, is_train=False)
 
         with self.autocast():
-            outputs = self.model(**batch)
+            # alpha is the binary GT watermark mask: the inpainting mask of LaMa
+            outputs = self.model(**batch, mask=batch['alpha'])
         batch.update(outputs)
 
         for met in self.metrics['inference']:
             met.update(**batch)
 
-        # Save predictions: alpha in [0, 1] and W in the model's value range, as fp16 to save space.
-        batch_size = batch['alpha_hat'].shape[0]
+        # Save restored images as PNG
+        batch_size = batch['restored'].shape[0]
         current_id = self._sample_offset
         self._sample_offset += batch_size
 
         for i in range(batch_size):
-            output = {
-                # Clone because of https://github.com/pytorch/pytorch/issues/1995
-                'alpha_hat': batch['alpha_hat'][i].detach().half().cpu().clone(),
-                'watermark_hat': batch['watermark_hat'][i].detach().half().cpu().clone(),
-            }
-            torch.save(output, self.save_path / part / f'output_{current_id + i}.pth')
+            save_image(
+                tensor=batch['restored'][i].float(),
+                fp=self.save_path / part / f'{current_id + i}.png',
+            )
 
         return batch
