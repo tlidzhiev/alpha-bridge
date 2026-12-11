@@ -1,44 +1,12 @@
-from typing import Any, Literal
+from typing import Literal
 
 import torch
 import torch.nn.functional as F
 
-from .base import BaseMetric
+from .base import PerImageMetric
 
 
-class _PerImageMean(BaseMetric):
-    """
-    A metric computed per image and averaged over all images since the last reset,
-    so every image weighs the same regardless of its watermark size.
-    """
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name)
-        self.reset()
-
-    def per_image(self, *args: Any, **kwargs: Any) -> torch.Tensor:
-        """Metric value of every image in the batch, shape (B,)."""
-        raise NotImplementedError
-
-    @torch.no_grad()
-    def __call__(self, **batch) -> torch.Tensor:
-        return self.per_image(**batch).mean()
-
-    @torch.no_grad()
-    def update(self, **batch) -> None:
-        values = self.per_image(**batch)
-        self._sum = self._sum + values.sum()
-        self._count += values.numel()
-
-    def compute(self) -> torch.Tensor | float:
-        return self._sum / self._count if self._count > 0 else 0.0
-
-    def reset(self) -> None:
-        self._sum: torch.Tensor | float = 0.0
-        self._count = 0
-
-
-class AlphaMAE(_PerImageMean):
+class AlphaMAE(PerImageMetric):
     """
     Mean absolute error of the predicted alpha inside a region of the image.
 
@@ -46,7 +14,7 @@ class AlphaMAE(_PerImageMean):
     region='background' — the other pixels, beyond a band of `band` px around the watermark:
                           false positives that would damage a clean image;
     region='all'        — every pixel.
-    Images without pixels in the region are skipped.
+    Images without pixels in the region are marked as NaN and skipped in averages.
     """
 
     def __init__(
@@ -73,10 +41,10 @@ class AlphaMAE(_PerImageMean):
             mask = torch.ones_like(alpha)
         area = mask.flatten(1).sum(1)
         values = (err * mask).flatten(1).sum(1) / area.clamp_min(1)
-        return values[area > 0]
+        return torch.where(area > 0, values, torch.nan)
 
 
-class RemovalPSNR(_PerImageMean):
+class RemovalPSNR(PerImageMetric):
     """
     PSNR (on [0, 1] scale) of the image restored by inverting J = (1 - a) * X + a * W,
     against the clean image:
