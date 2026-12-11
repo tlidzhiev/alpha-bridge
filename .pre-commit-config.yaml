@@ -25,3 +25,6 @@ repos:
     rev: v0.0.113
     hooks:
       - id: ty
+        # `uv check` reads the project with all extras enabled and fails on the conflicting
+        # cpu / cu126 extras. The environment comes from [tool.ty.environment] in pyproject.toml.
+        args: [--no-project]

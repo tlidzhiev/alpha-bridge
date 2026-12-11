@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal, Self, cast
 
 from omegaconf import DictConfig, OmegaConf
 
@@ -137,7 +137,7 @@ class TrainerConfig:
         return self.monitor.split()[1]
 
     @classmethod
-    def from_config(cls, cfg: DictConfig) -> TrainerConfig:
+    def from_config(cls, cfg: DictConfig) -> Self:
         """
         Build from the resolved 'trainer' section of the experiment config.
         """

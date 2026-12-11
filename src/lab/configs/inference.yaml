@@ -4,16 +4,16 @@ hydra:
 
 defaults:
   - _self_
-  - dataset: mnist_test
+  - dataset: otr_val
   - dataloader: default
-  - transforms: default
-  - model: baseline
+  - transforms: watermark
+  - model: alpha
   - metrics: default
 
 inferencer:
-  device_tensors: ["img", "label"]
+  device_tensors: ["corrupted", "clean", "alpha", "watermark"]
   device: "auto"  # device name or "auto"
-  use_bfloat16: false
+  use_bfloat16: true
   use_tf32: true  # TF32 for fp32 matmul/conv on Ampere+ (faster, ~1e-3 rel. error); false = full fp32
   compile: null  # null (eager) or torch.compile kwargs, e.g. {mode: default, fullgraph: false}
   seed: 42

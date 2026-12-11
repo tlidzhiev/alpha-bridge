@@ -144,26 +144,17 @@ class Inferencer(BaseRunner):
         for met in self.metrics['inference']:
             met.update(**batch)
 
-        # Some saving logic. This is an example
-        # Use if you need to save predictions on disk
-
-        batch_size = batch['logits'].shape[0]
+        # Save predictions: alpha in [0, 1] and W in the model's value range, as fp16 to save space.
+        batch_size = batch['alpha_hat'].shape[0]
         current_id = self._sample_offset
         self._sample_offset += batch_size
 
         for i in range(batch_size):
-            # Clone because of https://github.com/pytorch/pytorch/issues/1995
-            logits = batch['logits'][i].clone()
-            label = batch['label'][i].clone()
-            pred_label = logits.argmax(dim=-1)
-
-            output_id = current_id + i
             output = {
-                'pred_label': pred_label,
-                'label': label,
+                # Clone because of https://github.com/pytorch/pytorch/issues/1995
+                'alpha_hat': batch['alpha_hat'][i].detach().half().cpu().clone(),
+                'watermark_hat': batch['watermark_hat'][i].detach().half().cpu().clone(),
             }
-
-            # You can use safetensors or other lib here
-            torch.save(output, self.save_path / part / f'output_{output_id}.pth')
+            torch.save(output, self.save_path / part / f'output_{current_id + i}.pth')
 
         return batch

@@ -1,7 +1,13 @@
+# Tuned for a 30-CPU server with an A100 80 GB.
+# Workers are persistent, so train + val workers run at the same time: 16 + 6 = 22 processes,
+# the rest is left for the main process. Decoding a 512x512 PNG takes ~10 ms, so 16 workers
+# give well over the ~300 img/s the GPU consumes.
 train:
-  batch_size: 128
-  num_workers: 0
+  batch_size: 32
+  num_workers: 16
+  prefetch_factor: 4
 
-test:
-  batch_size: 256
-  num_workers: 0
+val:
+  batch_size: 64
+  num_workers: 6
+  prefetch_factor: 2
